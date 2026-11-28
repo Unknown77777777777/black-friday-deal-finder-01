@@ -23,6 +23,26 @@ function fail(message: string, err?: unknown): never {
   process.exit(1);
 }
 
+/**
+ * Kosongkan ISI dir tanpa pernah menghapus dir itu sendiri.
+ *
+ * Di grader, MAKEFUN_OUTPUT_DIR (/output) adalah Docker volume mount point:
+ * rmSync atas mount point gagal EBUSY → run_completes FAIL. Jadi: pastikan
+ * dir ada (mkdirSync), lalu hapus tiap child satu per satu.
+ * Kalau ada child yang gagal dihapus, fail() dengan nama child-nya.
+ */
+function clearDirContents(dir: string): void {
+  mkdirSync(dir, { recursive: true });
+  for (const child of readdirSync(dir)) {
+    const childPath = join(dir, child);
+    try {
+      rmSync(childPath, { recursive: true, force: true });
+    } catch (err) {
+      fail(`gagal membersihkan isi lama ${childPath} di ${dir}`, err);
+    }
+  }
+}
+
 function validateInputs(): void {
   const appDir = join(root, "app");
   const shotsDir = join(root, "screenshots");
@@ -47,8 +67,7 @@ function main(): void {
   validateInputs();
 
   try {
-    rmSync(outDir, { recursive: true, force: true });
-    mkdirSync(outDir, { recursive: true });
+    clearDirContents(outDir);
     cpSync(join(root, "app"), join(outDir, "app"), { recursive: true });
     cpSync(join(root, "screenshots"), join(outDir, "screenshots"), { recursive: true });
   } catch (err) {
